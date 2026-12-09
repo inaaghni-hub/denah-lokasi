@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Editor Denah – As-Built Merdeka Selatan</title>
+<meta name="claude:search" content="Editor denah gedung: pilih lantai (Basement 3 sampai Lantai 25) lalu tambahkan garis, panah, kotak, lingkaran, poligon, coretan, teks, penanda bernomor dan pengukuran jarak di atas gambar As-Built. Mirip aplikasi markup gambar CAD/PDF; bisa import dan export proyek (.json), gambar (.png), vektor (.svg) dan daftar (.csv).">
+<style>
+:root{
+  --bg:#eceae6; --panel:#fbfaf8; --line:#d9d6cf; --ink:#1f2328; --mute:#6b7076;
+  --acc:#0f6b62; --acc-ink:#fff; --acc-soft:#dff0ed; --warn:#b4321f;
+  --r:8px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:700;font-size:14px;margin-right:6px;white-space:nowrap}
+.brand small{display:block;font-weight:400;color:var(--mute);font-size:11px}
+.grp{display:flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:var(--r);background:#fff;padding:2px}
+.grp.plain{border:0;background:none;padding:0}
+.spacer{flex:1}
+.btn{border:0;background:transparent;border-radius:6px;padding:6px 10px;min-height:32px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover:not(:disabled){background:#efece6}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.solid{background:var(--acc);color:var(--acc-ink)}
+.btn.solid:hover{background:#0b5750!important}
+.btn.line{border:1px solid var(--line);background:#fff}
+.btn svg,.tool svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.zoomv{min-width:46px;text-align:center;font-variant-numeric:tabular-nums;color:var(--mute)}
+.menuwrap{position:relative}
+.menu{position:absolute;right:0;top:calc(100% + 4px);min-width:250px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.14);padding:5px;z-index:50;display:none}
+.menu.open{display:block}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:6px}
+.menu button:hover{background:#efece6}
+.menu button small{display:block;color:var(--mute);font-size:11px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+
+.floors{display:flex;align-items:center;gap:6px;padding:6px 12px;background:#f3f1ec;border-bottom:1px solid var(--line)}
+.floors .lbl{font-weight:600;white-space:nowrap;min-width:92px}
+.fstrip{display:flex;gap:4px;overflow-x:auto;flex:1;padding:2px;scrollbar-width:thin}
+.fb{flex:0 0 auto;min-width:40px;height:34px;padding:0 8px;border:1px solid var(--line);background:#fff;border-radius:7px;font-weight:600;position:relative;font-variant-numeric:tabular-nums}
+.fb:hover{border-color:#b6b2a8}
+.fb.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.fb.has::after{content:"";position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:#e11d48;border:1px solid #fff}
+.fb.sep{margin-left:8px}
+
+.work{flex:1;min-height:0;display:grid;grid-template-columns:68px 1fr 264px}
+.tools{background:var(--panel);border-right:1px solid var(--line);padding:6px;display:flex;flex-direction:column;gap:3px;overflow-y:auto}
+.tool{border:1px solid transparent;background:none;border-radius:8px;padding:6px 2px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:#3b4046;position:relative}
+.tool:hover{background:#efece6}
+.tool.on{background:var(--acc-soft);border-color:#a6d3cc;color:var(--acc)}
+.tool kbd{position:absolute;top:2px;right:4px;font:600 9px system-ui;color:#9a9ea3}
+.stage{position:relative;min-width:0;min-height:0;background:#cfccc5}
+#svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;user-select:none;-webkit-user-select:none}
+#svg.t-select{cursor:default}
+#svg.t-hand{cursor:grab}
+#svg.panning{cursor:grabbing}
+#svg.t-draw{cursor:crosshair}
+#ted{position:absolute;display:none;z-index:20;border:1.5px solid var(--acc);background:rgba(255,255,255,.96);padding:1px 3px;margin:0;resize:none;overflow:hidden;font-family:Arial,Helvetica,sans-serif;line-height:1.2;outline:none;border-radius:2px;white-space:pre}
+.status{position:absolute;left:10px;bottom:8px;right:10px;display:flex;gap:12px;pointer-events:none;font-size:11.5px;color:#3a3f45}
+.status span{background:rgba(251,250,248,.92);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+.status .hint{margin-left:auto}
+.props{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:10px 12px 20px}
+.props h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:14px 0 8px;font-weight:700}
+.props h3:first-child{margin-top:2px}
+.row{display:flex;align-items:center;gap:8px;margin:7px 0}
+.row>label{flex:0 0 92px;color:#4a4f55}
+.row.col{flex-direction:column;align-items:stretch;gap:4px}
+.row.col>label{flex:none}
+.row input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.row input[type=range]{flex:1;min-width:0;accent-color:var(--acc)}
+.row input[type=number],.row select,.row textarea{border:1px solid var(--line);border-radius:6px;padding:5px 7px;background:#fff;min-width:0}
+.row input[type=number]{width:70px}
+.row select{flex:1}
+.row textarea{width:100%;min-height:60px;resize:vertical}
+.row .val{width:26px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.row input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.btnrow .btn{justify-content:center;border:1px solid var(--line);background:#fff}
+.btnrow .btn.danger{color:var(--warn)}
+.note{color:var(--mute);font-size:11.5px;margin-top:4px}
+.hide{display:none!important}
+
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1f2328;color:#fff;padding:9px 14px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:100;max-width:90vw}
+.toast.show{opacity:1}
+.dlg-back{position:fixed;inset:0;background:rgba(20,22,24,.4);display:none;align-items:center;justify-content:center;z-index:90;padding:16px}
+.dlg-back.open{display:flex}
+.dlg{background:#fff;border-radius:12px;padding:20px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dlg h2{margin:0 0 6px;font-size:16px}
+.dlg p{margin:0 0 16px;color:#4a4f55}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.drop{position:fixed;inset:0;background:rgba(15,107,98,.18);border:3px dashed var(--acc);display:none;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:var(--acc);z-index:80;pointer-events:none}
+.drop.on{display:flex}
+
+@media (max-width:860px){
+  .work{grid-template-columns:1fr;grid-template-rows:auto 1fr auto}
+  .tools{flex-direction:row;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden}
+  .tool{flex:0 0 58px}
+  .props{border-left:0;border-top:1px solid var(--line);max-height:34vh}
+  .brand small{display:none}
+  .status .hint{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">Editor Denah<small>As-Built Merdeka Selatan</small></div>
+  <div class="grp">
+    <button class="btn" id="bUndo" title="Urungkan (Ctrl+Z)"><svg viewBox="0 0 20 20"><path d="M7 4L3 8l4 4M3 8h8a5 5 0 010 10H8"/></svg></button>
+    <button class="btn" id="bRedo" title="Ulangi (Ctrl+Y)"><svg viewBox="0 0 20 20"><path d="M13 4l4 4-4 4M17 8H9a5 5 0 000 10h3"/></svg></button>
+  </div>
+  <div class="grp">
+    <button class="btn" id="bZoomOut" title="Perkecil (-)"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4M6.5 9h5"/></svg></button>
+    <span class="zoomv" id="zoomv">100%</span>
+    <button class="btn" id="bZoomIn" title="Perbesar (+)"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4M6.5 9h5M9 6.5v5"/></svg></button>
+    <button class="btn" id="bFit" title="Pas ke layar (0)"><svg viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+  </div>
+  <div class="spacer"></div>
+  <div class="menuwrap">
+    <button class="btn line" id="bImport"><svg viewBox="0 0 20 20"><path d="M10 3v10M6 9l4 4 4-4M4 16h12"/></svg>Import</button>
+    <div class="menu" id="mImport">
+      <button data-a="impProject">Proyek denah (.json)<small>Muat anotasi semua lantai yang pernah diekspor</small></button>
+      <button data-a="impBg">Gambar latar untuk lantai ini<small>PNG / JPG / SVG menggantikan denah lantai aktif</small></button>
+      <button data-a="resetBg">Kembalikan denah asli lantai ini</button>
+    </div>
+  </div>
+  <div class="menuwrap">
+    <button class="btn solid" id="bExport"><svg viewBox="0 0 20 20"><path d="M10 13V3M6 7l4-4 4 4M4 16h12"/></svg>Export</button>
+    <div class="menu" id="mExport">
+      <button data-a="expProject">Proyek denah (.json)<small>Semua lantai beserta anotasinya, bisa di-import lagi</small></button>
+      <button data-a="expPng">Lantai ini sebagai gambar (.png)<small>Denah + gambar anotasi</small></button>
+      <button data-a="expSvg">Lantai ini sebagai vektor (.svg)<small>Bisa dibuka di Illustrator / Inkscape</small></button>
+      <button data-a="expCsv">Daftar teks &amp; penanda (.csv)<small>Semua lantai, untuk Excel</small></button>
+      <hr>
+      <button data-a="clearFloor">Hapus semua anotasi lantai ini</button>
+    </div>
+  </div>
+</header>
+
+<nav class="floors">
+  <button class="btn line" id="bPrev" title="Lantai sebelumnya (Page Down)">◀</button>
+  <div class="lbl" id="floorLbl">Lantai 1</div>
+  <div class="fstrip" id="fstrip"></div>
+  <button class="btn line" id="bNext" title="Lantai berikutnya (Page Up)">▶</button>
+</nav>
+
+<main class="work">
+  <aside class="tools" id="tools"></aside>
+  <section class="stage" id="stage">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <textarea id="ted" spellcheck="false"></textarea>
+    <div class="status"><span id="stCoord">–</span><span id="stSel">Tidak ada yang dipilih</span><span class="hint" id="stHint"></span></div>
+  </section>
+  <aside class="props" id="props">
+    <h3 id="hStyle">Gaya default</h3>
+    <div class="row" id="rStroke"><label>Warna garis</label><input type="color" id="pStroke"></div>
+    <div class="row" id="rFill"><label id="lFill">Isi</label><input type="checkbox" id="pFillOn"><input type="color" id="pFill"><input type="range" id="pFillOp" min="5" max="100" title="Transparansi isi"></div>
+    <div class="row" id="rSw"><label>Tebal garis</label><input type="range" id="pSw" min="1" max="20" step="0.5"><span class="val" id="vSw"></span></div>
+    <div class="row" id="rDash"><label>Jenis garis</label><select id="pDash"><option value="solid">Tegas</option><option value="dashed">Putus-putus</option><option value="dotted">Titik-titik</option></select></div>
+    <div class="row" id="rHead"><label>Ujung panah</label><select id="pHead"><option value="none">Tanpa</option><option value="end">Satu ujung</option><option value="both">Dua ujung</option></select></div>
+    <div class="row" id="rFont"><label>Ukuran teks</label><input type="number" id="pFont" min="6" max="200" step="1"></div>
+    <div class="row hide" id="rClosed"><label>Tutup bentuk</label><input type="checkbox" id="pClosed"></div>
+    <div class="row col hide" id="rText"><label id="lText">Teks</label><textarea id="pText" spellcheck="false"></textarea></div>
+
+    <div id="selOnly">
+      <h3>Susunan</h3>
+      <div class="btnrow">
+        <button class="btn" id="bFront">Ke depan</button>
+        <button class="btn" id="bBack">Ke belakang</button>
+        <button class="btn" id="bDup">Duplikat</button>
+        <button class="btn danger" id="bDel">Hapus</button>
+      </div>
+    </div>
+
+    <h3>Tampilan</h3>
+    <div class="row"><label>Opasitas denah</label><input type="range" id="pBgOp" min="10" max="100"></div>
+    <div class="row"><label>Grid &amp; snap</label><input type="checkbox" id="pGrid"></div>
+    <div class="row"><label>Anotasi tampak</label><input type="checkbox" id="pShowAnn" checked></div>
+    <div class="row"><label>Alat tetap aktif</label><input type="checkbox" id="pLock"></div>
+
+    <h3>Lantai ini</h3>
+    <div class="row"><label>Skala gambar 1 :</label><input type="number" id="pScale" min="1" max="5000" step="1"></div>
+    <div class="note">Dipakai alat <b>Ukur</b> untuk menghitung jarak (meter) dari lembar A1. Atur bila skala lantai berbeda.</div>
+
+    <h3>Pintasan</h3>
+    <div class="note">V pilih · H geser · L garis · A panah · R kotak · C lingkaran · P poligon · F pensil · T teks · M penanda · U ukur<br>
+    Shift = lurus 45° / persegi · Spasi + seret = geser · Roda mouse = zoom · Ctrl+C/V/D salin/tempel/duplikat · Del hapus · PgUp/PgDn ganti lantai · Dobel klik / Enter = selesai poligon</div>
+  </aside>
+</main>
+
+<div class="toast" id="toast"></div>
+<div class="dlg-back" id="dlg"><div class="dlg"><h2 id="dlgT"></h2><p id="dlgP"></p><div class="acts" id="dlgA"></div></div></div>
+<div class="drop" id="drop">Lepas file di sini (.json proyek atau gambar latar)</div>
+<input type="file" id="fProject" accept=".json,application/json" hidden>
+<input type="file" id="fBg" accept="image/*" hidden>
+
+<script>
+"use strict";
+const FLOORS = [{"id": "B3", "label": "Basement 3", "file": "plans/B3.png", "w": 2980, "h": 2105}, {"id": "B2", "label": "Basement 2", "file": "plans/B2.png", "w": 2980, "h": 2105}, {"id": "B1", "label": "Basement 1", "file": "plans/B1.png", "w": 2980, "h": 2105}, {"id": "L1", "label": "Lantai 1", "file": "plans/L1.png", "w": 2980, "h": 2105}, {"id": "L2", "label": "Lantai 2", "file": "plans/L2.png", "w": 2980, "h": 2105}, {"id": "L3", "label": "Lantai 3", "file": "plans/L3.png", "w": 2980, "h": 2105}, {"id": "L4", "label": "Lantai 4", "file": "plans/L4.png", "w": 2980, "h": 2105}, {"id": "L5", "label": "Lantai 5", "file": "plans/L5.png", "w": 2980, "h": 2105}, {"id": "L6", "label": "Lantai 6", "file": "plans/L6.png", "w": 2980, "h": 2105}, {"id": "L7", "label": "Lantai 7", "file": "plans/L7.png", "w": 2980, "h": 2105}, {"id": "L8", "label": "Lantai 8", "file": "plans/L8.png", "w": 2980, "h": 2105, "scale": 80}, {"id": "L9", "label": "Lantai 9", "file": "plans/L9.png", "w": 2980, "h": 2105, "scale": 80}, {"id": "L10", "label": "Lantai 10", "file": "plans/L10.png", "w": 2980, "h": 2105}, {"id": "L11", "label": "Lantai 11", "file": "plans/L11.png", "w": 2980, "h": 2105}, {"id": "L12", "label": "Lantai 12", "file": "plans/L12.png", "w": 2980, "h": 2105}, {"id": "L13", "label": "Lantai 13", "file": "plans/L13.png", "w": 2980, "h": 2105}, {"id": "L14", "label": "Lantai 14", "file": "plans/L14.png", "w": 2980, "h": 2105}, {"id": "L15", "label": "Lantai 15", "file": "plans/L15.png", "w": 2980, "h": 2105}, {"id": "L16", "label": "Lantai 16", "file": "plans/L16.png", "w": 2980, "h": 2105}, {"id": "L17", "label": "Lantai 17", "file": "plans/L17.png", "w": 2980, "h": 2105}, {"id": "L18", "label": "Lantai 18", "file": "plans/L18.png", "w": 2980, "h": 2105}, {"id": "L19", "label": "Lantai 19", "file": "plans/L19.png", "w": 2980, "h": 2105}, {"id": "L20", "label": "Lantai 20", "file": "plans/L20.png", "w": 2980, "h": 2105}, {"id": "L21", "label": "Lantai 21", "file": "plans/L21.png", "w": 2980, "h": 2105}, {"id": "L22", "label": "Lantai 22", "file": "plans/L22.png", "w": 2980, "h": 2105}, {"id": "L23", "label": "Lantai 23", "file": "plans/L23.png", "w": 2980, "h": 2105}, {"id": "L24", "label": "Lantai 24", "file": "plans/L24.png", "w": 2980, "h": 2105}, {"id": "L25", "label": "Lantai 25", "file": "plans/L25.png", "w": 2980, "h": 2105}];
+const NS = "http://www.w3.org/2000/svg";
+const FONT = "Arial,Helvetica,sans-serif";
+const STORE = "denahMS.v1", STORE_BG = "denahMS.bg.v1";
+const GRID = 20;
+const $ = s => document.querySelector(s);
+const svg = $("#svg"), stage = $("#stage"), ted = $("#ted");
+
+/* ---------- state ---------- */
+const state = {
+  cur: "L1",
+  data: {},            // floorId -> {shapes:[], scale}
+  bg: {},              // floorId -> {href,w,h} custom background
+  sel: new Set(),
+  tool: "select",
+  grid: false, showAnn: true, lock: false, bgOp: 1
+};
+FLOORS.forEach(f => state.data[f.id] = { shapes: [], scale: f.scale || 150 });
+if (!state.data[state.cur]) state.cur = FLOORS[0].id;
+let style = { stroke: "#e11d48", fill: "#e11d48", fillOn: false, fillOpacity: .25, sw: 3, dash: "solid", font: 24, head: "none" };
+let view = { x: 0, y: 0, w: 1000, h: 700 };
+let undoStack = [], redoStack = [], clipboard = [];
+let drag = null, draft = null, polyDraft = null, polySnap = null, spaceDown = false, editing = null, editingId = null;
+const pointers = new Map(); let pinch = null;
+const bb = {};   // bbox cache for text / marker
+
+const fl = (id = state.cur) => FLOORS.find(f => f.id === id);
+const cd = () => state.data[state.cur];
+const shapes = () => cd().shapes;
+const size = () => state.bg[state.cur] || fl();
+const uid = () => "s" + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+const clone = o => JSON.parse(JSON.stringify(o));
+const num = (v, d = 0) => Number.isFinite(+v) ? +v : d;
+const getShape = id => shapes().find(s => s.id === id);
+const k = () => svg.clientWidth / view.w;           // screen px per world unit
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const a in attrs) e.setAttribute(a, attrs[a]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+/* ---------- svg skeleton ---------- */
+const defs = el("defs", {}, svg);
+const pat = el("pattern", { id: "gp", width: GRID, height: GRID, patternUnits: "userSpaceOnUse" }, defs);
+el("path", { d: `M ${GRID} 0 L 0 0 0 ${GRID}`, fill: "none", stroke: "#0f6b62", "stroke-opacity": ".22", "stroke-width": ".6" }, pat);
+const world = el("g", {}, svg);
+const gPaper = el("rect", { fill: "#fff", x: 0, y: 0, width: 10, height: 10 }, world);
+const gShadow = el("rect", { fill: "none", stroke: "#8a867d", "stroke-width": 1, "vector-effect": "non-scaling-stroke" }, world);
+const gBg = el("image", { x: 0, y: 0, preserveAspectRatio: "none" }, world);
+const gGrid = el("rect", { fill: "url(#gp)", x: 0, y: 0, width: 10, height: 10, "pointer-events": "none", display: "none" }, world);
+const gShapes = el("g", {}, world);
+const gOver = el("g", { "pointer-events": "none" }, world);
+const gDraft = el("g", { "pointer-events": "none" }, world);
+
+/* ---------- shape building ---------- */
+function headPts(x1, y1, x2, y2, sw) {
+  const len = Math.max(12, sw * 5), a = Math.atan2(y2 - y1, x2 - x1), sp = 0.42;
+  const p = [[x2, y2], [x2 - len * Math.cos(a - sp), y2 - len * Math.sin(a - sp)], [x2 - len * Math.cos(a + sp), y2 - len * Math.sin(a + sp)]];
+  return { pts: p.map(q => q.join(",")).join(" "), len };
+}
+function fmtLen(units, scale) {
+  const mm = units * (25.4 / 90) * scale, m = mm / 1000;
+  return m >= 1 ? m.toFixed(2).replace(".", ",") + " m" : Math.round(mm / 10) + " cm";
+}
+function build(s, parent, hit) {
+  const g = el("g", { "data-id": s.id }, parent);
+  if (s.id === editingId) g.style.visibility = "hidden";
+  const sw = s.sw, da = s.dash === "dashed" ? `${sw * 4} ${sw * 3}` : s.dash === "dotted" ? `${sw * .1} ${sw * 2.4}` : null;
+  const stroke = () => { const a = { stroke: s.stroke, "stroke-width": sw, "stroke-linecap": "round", "stroke-linejoin": "round", fill: "none" }; if (da) a["stroke-dasharray"] = da; return a; };
+  const fillA = () => s.fillOn ? { fill: s.fill, "fill-opacity": s.fillOpacity } : { fill: "none" };
+  const addHit = (tag, attrs) => { if (hit) el(tag, Object.assign({}, attrs, { fill: "none", stroke: "transparent", "stroke-width": 14, "vector-effect": "non-scaling-stroke", class: "hit", "pointer-events": "stroke" }), g); };
+  switch (s.type) {
+    case "line": case "measure": {
+      let { x1, y1, x2, y2 } = s, a1 = [x1, y1], a2 = [x2, y2];
+      const L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+      const hl = headPts(x1, y1, x2, y2, sw).len;
+      if (s.type === "line" && (s.head === "end" || s.head === "both") && L > hl) a2 = [x2 - ux * hl * .6, y2 - uy * hl * .6];
+      if (s.type === "line" && s.head === "both" && L > hl * 2) a1 = [x1 + ux * hl * .6, y1 + uy * hl * .6];
+      const d = `M${a1[0]} ${a1[1]} L${a2[0]} ${a2[1]}`;
+      el("path", Object.assign({ d }, stroke()), g);
+      addHit("path", { d: `M${x1} ${y1} L${x2} ${y2}` });
+      if (s.type === "line") {
+        if (s.head === "end" || s.head === "both") el("polygon", { points: headPts(x1, y1, x2, y2, sw).pts, fill: s.stroke }, g);
+        if (s.head === "both") el("polygon", { points: headPts(x2, y2, x1, y1, sw).pts, fill: s.stroke }, g);
+      } else {
+        const nx = -uy * 9, ny = ux * 9;
+        el("path", Object.assign({ d: `M${x1 + nx} ${y1 + ny} L${x1 - nx} ${y1 - ny} M${x2 + nx} ${y2 + ny} L${x2 - nx} ${y2 - ny}` }, stroke(), { "stroke-dasharray": "" }), g);
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, f = s.font;
+        let ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI; if (ang > 90 || ang < -90) ang += 180;
+        const t = el("text", { x: mx, y: my - f * .35, "font-size": f, "font-family": FONT, "font-weight": 700, "text-anchor": "middle", fill: s.stroke, stroke: "#fff", "stroke-width": f * .28, "paint-order": "stroke", "stroke-linejoin": "round", transform: `rotate(${ang} ${mx} ${my})` }, g);
+        t.textContent = fmtLen(L, cd().scale);
+      }
+      break;
+    }
+    case "rect": {
+      const a = { x: s.x, y: s.y, width: s.w, height: s.h };
+      el("rect", Object.assign({}, a, fillA(), stroke(), s.fillOn ? { fill: s.fill, "fill-opacity": s.fillOpacity } : {}), g);
+      addHit("rect", a); break;
+    }
+    case "ellipse": {
+      const a = { cx: s.cx, cy: s.cy, rx: s.rx, ry: s.ry };
+      el("ellipse", Object.assign({}, a, stroke(), s.fillOn ? { fill: s.fill, "fill-opacity": s.fillOpacity } : {}), g);
+      addHit("ellipse", a); break;
+    }
+    case "poly": case "free": {
+      const d = "M" + s.pts.map(p => p.join(" ")).join(" L") + (s.type === "poly" && s.closed ? " Z" : "");
+      el("path", Object.assign({ d }, stroke(), s.type === "poly" && s.closed && s.fillOn ? { fill: s.fill, "fill-opacity": s.fillOpacity } : {}), g);
+      addHit("path", { d }); break;
+    }
+    case "text": {
+      const t = el("text", { x: s.x, y: s.y + s.font * .9, "font-size": s.font, "font-family": FONT, fill: s.stroke, "font-weight": s.bold ? 700 : 400, "xml:space": "preserve" }, g);
+      (s.text || "").split("\n").forEach((ln, i) => { const ts = el("tspan", { x: s.x, dy: i ? s.font * 1.2 : 0 }, t); ts.textContent = ln || " "; });
+      break;
+    }
+    case "marker": {
+      const r = s.font * .75;
+      el("circle", { cx: s.x, cy: s.y, r, fill: s.stroke, stroke: "#fff", "stroke-width": Math.max(1.5, r * .12) }, g);
+      const n = el("text", { x: s.x, y: s.y, "font-size": r * (String(s.n).length > 2 ? .9 : 1.15), "font-family": FONT, "font-weight": 700, fill: "#fff", "text-anchor": "middle", "dominant-baseline": "central" }, g);
+      n.textContent = s.n;
+      if (s.text) {
+        const t = el("text", { x: s.x + r + 6, y: s.y, "font-size": s.font, "font-family": FONT, "font-weight": 600, fill: s.stroke, stroke: "#fff", "stroke-width": s.font * .26, "paint-order": "stroke", "stroke-linejoin": "round", "dominant-baseline": "central" }, g);
+        s.text.split("\n").forEach((ln, i) => { const ts = el("tspan", { x: s.x + r + 6, dy: i ? s.font * 1.2 : 0 }, t); ts.textContent = ln || " "; });
+        if (s.text.includes("\n")) t.setAttribute("y", s.y - (s.text.split("\n").length - 1) * s.font * .6);
+      }
+      break;
+    }
+  }
+  return g;
+}
+
+function bboxOf(s) {
+  switch (s.type) {
+    case "line": case "measure": return { x: Math.min(s.x1, s.x2), y: Math.min(s.y1, s.y2), w: Math.abs(s.x2 - s.x1), h: Math.abs(s.y2 - s.y1) };
+    case "rect": return { x: s.x, y: s.y, w: s.w, h: s.h };
+    case "ellipse": return { x: s.cx - s.rx, y: s.cy - s.ry, w: s.rx * 2, h: s.ry * 2 };
+    case "poly": case "free": {
+      const xs = s.pts.map(p => p[0]), ys = s.pts.map(p => p[1]);
+      const x = Math.min(...xs), y = Math.min(...ys); return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+    }
+    default: return bb[s.id] || { x: s.x, y: s.y, w: s.font * 3, h: s.font * 1.2 };
+  }
+}
+
+function renderShapes() {
+  gShapes.textContent = "";
+  for (const s of shapes()) {
+    const g = build(s, gShapes, true);
+    if (s.type === "text" || s.type === "marker") {
+      let b; try { b = g.getBBox(); } catch (e) { b = { x: s.x, y: s.y, width: s.font * 3, height: s.font }; }
+      const pad = 3;
+      bb[s.id] = { x: b.x - pad, y: b.y - pad, w: b.width + pad * 2, h: b.height + pad * 2 };
+      if (s.type === "text" && s.fillOn) {
+        const r = el("rect", { x: b.x - 4, y: b.y - 2, width: b.width + 8, height: b.height + 4, fill: s.fill, "fill-opacity": s.fillOpacity, rx: 2 });
+        g.insertBefore(r, g.firstChild);
+      }
+      el("rect", { x: b.x - pad, y: b.y - pad, width: b.width + pad * 2, height: b.height + pad * 2, fill: "transparent", class: "hit", "pointer-events": "all" }, g);
+    }
+  }
+  renderOverlay();
+}
+
+const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+function renderOverlay() {
+  gOver.textContent = "";
+  const sc = k(), hs = 5.5 / sc, ac = "#0f6b62";
+  const ids = [...state.sel].filter(id => getShape(id));
+  for (const id of ids) {
+    const s = getShape(id), b = bboxOf(s), pd = 5 / sc;
+    if (s.type === "line" || s.type === "measure") continue;
+    el("rect", { x: b.x - pd, y: b.y - pd, width: b.w + pd * 2, height: b.h + pd * 2, fill: "none", stroke: ac, "stroke-width": 1.2 / sc, "stroke-dasharray": `${5 / sc} ${3 / sc}` }, gOver);
+  }
+  for (const id of ids) {
+    const s = getShape(id);
+    if (s.type === "line" || s.type === "measure") el("path", { d: `M${s.x1} ${s.y1} L${s.x2} ${s.y2}`, stroke: ac, "stroke-opacity": .35, "stroke-width": (s.sw + 6 / sc), fill: "none", "stroke-linecap": "round" }, gOver);
+  }
+  if (ids.length === 1) {
+    const s = getShape(ids[0]);
+    const H = (name, x, y, cur) => el("rect", { x: x - hs, y: y - hs, width: hs * 2, height: hs * 2, rx: hs * .3, fill: "#fff", stroke: ac, "stroke-width": 1.6 / sc, "data-h": name, style: `pointer-events:all;cursor:${cur || "pointer"}` }, gOver);
+    if (s.type === "line" || s.type === "measure") { H("p1", s.x1, s.y1, "move"); H("p2", s.x2, s.y2, "move"); }
+    else if (s.type === "poly") s.pts.forEach((p, i) => H("v" + i, p[0], p[1], "move"));
+    else if (["rect", "ellipse", "free"].includes(s.type)) {
+      const b = bboxOf(s), pd = 5 / sc, x0 = b.x - pd, y0 = b.y - pd, x1 = b.x + b.w + pd, y1 = b.y + b.h + pd, xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+      const pos = { nw: [x0, y0], n: [xm, y0], ne: [x1, y0], e: [x1, ym], se: [x1, y1], s: [xm, y1], sw: [x0, y1], w: [x0, ym] };
+      const cur = { nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize" };
+      HANDLES.forEach(h => H("b" + h, pos[h][0], pos[h][1], cur[h]));
+    }
+  }
+}
+
+function renderDraft(extra) {
+  gDraft.textContent = "";
+  if (draft) build(draft, gDraft, false);
+  if (polyDraft) {
+    build(polyDraft, gDraft, false);
+    const sc = k();
+    polyDraft.pts.slice(0, -1).forEach((p, i) => el("circle", { cx: p[0], cy: p[1], r: (i === 0 && polyDraft.closed ? 6 : 3.5) / sc, fill: "#fff", stroke: "#0f6b62", "stroke-width": 1.4 / sc }, gDraft));
+  }
+  if (extra) el("rect", Object.assign({ fill: "rgba(15,107,98,.1)", stroke: "#0f6b62", "stroke-width": 1 / k(), "stroke-dasharray": `${4 / k()} ${3 / k()}` }, extra), gDraft);
+}
+
+let rafId = 0;
+function scheduleRender() { if (rafId) return; rafId = requestAnimationFrame(() => { rafId = 0; renderShapes(); }); }
+
+/* ---------- floor / background ---------- */
+function renderBg() {
+  const f = fl(), b = state.bg[state.cur] || f, w = b.w, h = b.h;
+  for (const r of [gPaper, gGrid]) { r.setAttribute("width", w); r.setAttribute("height", h); }
+  gShadow.setAttribute("width", w); gShadow.setAttribute("height", h);
+  gBg.setAttribute("width", w); gBg.setAttribute("height", h);
+  gBg.setAttribute("href", b.href || b.file);
+  gBg.setAttribute("opacity", state.bgOp);
+  gGrid.setAttribute("display", state.grid ? "inline" : "none");
+  gShapes.style.display = gOver.style.display = state.showAnn ? "" : "none";
+}
+
+function setFloor(id, keepView) {
+  if (!state.data[id]) return;
+  finishEditing(true); cancelDraft();
+  state.cur = id; state.sel.clear();
+  renderBg(); renderShapes(); syncPanel(); renderFloors();
+  if (!keepView) fit();
+  saveSoon();
+}
+function stepFloor(d) {
+  const i = FLOORS.findIndex(f => f.id === state.cur), j = Math.max(0, Math.min(FLOORS.length - 1, i + d));
+  if (j !== i) setFloor(FLOORS[j].id, true);
+}
+function renderFloors() {
+  const strip = $("#fstrip");
+  if (!strip.children.length) {
+    FLOORS.forEach((f, i) => {
+      const b = document.createElement("button");
+      b.className = "fb"; b.dataset.id = f.id; b.textContent = f.id.startsWith("B") ? f.id : f.id.slice(1);
+      b.title = f.label; if (i && FLOORS[i - 1].id.startsWith("B") && !f.id.startsWith("B")) b.classList.add("sep");
+      b.onclick = () => setFloor(f.id, true);
+      strip.appendChild(b);
+    });
+  }
+  for (const b of strip.children) {
+    b.classList.toggle("on", b.dataset.id === state.cur);
+    b.classList.toggle("has", state.data[b.dataset.id].shapes.length > 0);
+  }
+  $("#floorLbl").textContent = fl().label;
+  const on = strip.querySelector(".on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+}
+
+/* ---------- view ---------- */
+function applyView() {
+  svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+  $("#zoomv").textContent = Math.round(k() * 100 / fitScale()) + "%";
+  renderOverlay();
+}
+function fitScale() { const s = size(); return Math.min(svg.clientWidth / (s.w * 1.04), svg.clientHeight / (s.h * 1.04)) || 1; }
+function resizeView() {
+  const cw = svg.clientWidth || 1, ch = svg.clientHeight || 1, cx = view.x + view.w / 2, cy = view.y + view.h / 2;
+  view.h = view.w * ch / cw; view.x = cx - view.w / 2; view.y = cy - view.h / 2; applyView();
+}
+function fit() {
+  const s = size(), cw = svg.clientWidth || 1, ch = svg.clientHeight || 1;
+  view.w = Math.max(s.w * 1.04, s.h * 1.04 * cw / ch); view.h = view.w * ch / cw;
+  view.x = (s.w - view.w) / 2; view.y = (s.h - view.h) / 2; applyView();
+}
+function zoomAt(factor, cx, cy) {
+  const r = svg.getBoundingClientRect(), s = size();
+  const nw = Math.max(svg.clientWidth / 18, Math.min(s.w * 5, view.w / factor));
+  const px = cx == null ? r.width / 2 : cx - r.left, py = cy == null ? r.height / 2 : cy - r.top;
+  const wx = view.x + px * view.w / r.width, wy = view.y + py * view.w / r.width;
+  const nk = nw / r.width;
+  view.x = wx - px * nk; view.y = wy - py * nk; view.w = nw; view.h = nw * r.height / r.width; applyView();
+}
+function toWorld(e) {
+  const r = svg.getBoundingClientRect(), s = view.w / r.width;
+  return { x: view.x + (e.clientX - r.left) * s, y: view.y + (e.clientY - r.top) * s };
+}
+new ResizeObserver(resizeView).observe(stage);
+svg.addEventListener("wheel", e => {
+  e.preventDefault();
+  const f = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016));
+  zoomAt(f, e.clientX, e.clientY);
+}, { passive: false });
+
+/* ---------- history & persistence ---------- */
+const snapStr = () => JSON.stringify(shapes());
+function pushUndo(snap = snapStr(), floor = state.cur) {
+  undoStack.push({ floor, data: snap }); if (undoStack.length > 120) undoStack.shift(); redoStack = []; updateUndo();
+}
+function updateUndo() { $("#bUndo").disabled = !undoStack.length; $("#bRedo").disabled = !redoStack.length; }
+function restore(entry) {
+  if (entry.floor !== state.cur) { setFloor(entry.floor, true); }
+  state.data[entry.floor].shapes = JSON.parse(entry.data);
+  state.sel = new Set([...state.sel].filter(id => getShape(id)));
+  renderShapes(); syncPanel(); changed(true);
+}
+function undo() {
+  if (polyDraft) { polyDraft.pts.length > 2 ? (polyDraft.pts.splice(-2, 1), renderDraft()) : cancelDraft(); return; }
+  const e = undoStack.pop(); if (!e) return;
+  redoStack.push({ floor: e.floor, data: JSON.stringify(state.data[e.floor].shapes) });
+  restore(e); updateUndo();
+}
+function redo() {
+  const e = redoStack.pop(); if (!e) return;
+  undoStack.push({ floor: e.floor, data: JSON.stringify(state.data[e.floor].shapes) });
+  restore(e); updateUndo();
+}
+let saveT = 0;
+function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 400); }
+function save() {
+  try {
+    const out = { v: 1, cur: state.cur, style, floors: {} };
+    for (const id in state.data) if (state.data[id].shapes.length || state.data[id].scale !== (fl(id).scale || 150)) out.floors[id] = state.data[id];
+    localStorage.setItem(STORE, JSON.stringify(out));
+  } catch (e) { }
+  try { localStorage.setItem(STORE_BG, JSON.stringify(state.bg)); } catch (e) { try { localStorage.removeItem(STORE_BG); } catch (_) { } }
+}
+function loadSaved() {
+  try {
+    const o = JSON.parse(localStorage.getItem(STORE) || "null");
+    if (o && o.floors) for (const id in o.floors) if (state.data[id]) {
+      state.data[id].shapes = (o.floors[id].shapes || []).map(sanitize).filter(Boolean);
+      state.data[id].scale = num(o.floors[id].scale, state.data[id].scale);
+    }
+    if (o && o.cur && state.data[o.cur]) state.cur = o.cur;
+    if (o && o.style) style = Object.assign(style, o.style);
+    const b = JSON.parse(localStorage.getItem(STORE_BG) || "null");
+    if (b) for (const id in b) if (state.data[id] && b[id] && typeof b[id].href === "string" && b[id].href.startsWith("data:image/")) state.bg[id] = { href: b[id].href, w: num(b[id].w, 1000), h: num(b[id].h, 700) };
+  } catch (e) { }
+}
+function changed(noSave) { renderFloors(); updateSel(); if (!noSave) saveSoon(); else saveSoon(); }
+
+/* ---------- sanitising imported shapes ---------- */
+const COL = /^#[0-9a-f]{3,8}$/i;
+function sanitize(s) {
+  if (!s || typeof s !== "object") return null;
+  const t = s.type;
+  const o = { id: uid(), type: t, stroke: COL.test(s.stroke) ? s.stroke : "#e11d48", fill: COL.test(s.fill) ? s.fill : "#e11d48", fillOn: !!s.fillOn,
+    fillOpacity: Math.min(1, Math.max(.05, num(s.fillOpacity, .25))), sw: Math.min(40, Math.max(.5, num(s.sw, 3))),
+    dash: ["solid", "dashed", "dotted"].includes(s.dash) ? s.dash : "solid", font: Math.min(300, Math.max(4, num(s.font, 24))) };
+  switch (t) {
+    case "line": case "measure": Object.assign(o, { x1: num(s.x1), y1: num(s.y1), x2: num(s.x2), y2: num(s.y2), head: ["none", "end", "both"].includes(s.head) ? s.head : "none" }); break;
+    case "rect": Object.assign(o, { x: num(s.x), y: num(s.y), w: Math.abs(num(s.w)), h: Math.abs(num(s.h)) }); break;
+    case "ellipse": Object.assign(o, { cx: num(s.cx), cy: num(s.cy), rx: Math.abs(num(s.rx)), ry: Math.abs(num(s.ry)) }); break;
+    case "poly": case "free":
+      if (!Array.isArray(s.pts) || s.pts.length < 2 || s.pts.length > 20000) return null;
+      o.pts = s.pts.map(p => [num(p && p[0]), num(p && p[1])]); o.closed = t === "poly" && !!s.closed; break;
+    case "text": Object.assign(o, { x: num(s.x), y: num(s.y), text: String(s.text || "").slice(0, 4000), bold: !!s.bold }); break;
+    case "marker": Object.assign(o, { x: num(s.x), y: num(s.y), n: Math.round(num(s.n, 1)), text: String(s.text || "").slice(0, 1000) }); break;
+    default: return null;
+  }
+  return o;
+}
+
+/* ---------- selection helpers ---------- */
+function mk(props) {
+  const base = { id: uid(), stroke: style.stroke, fill: style.fill, fillOn: style.fillOn, fillOpacity: style.fillOpacity, sw: style.sw, dash: style.dash, font: style.font };
+  return Object.assign(base, props);
+}
+function translate(s, dx, dy) {
+  switch (s.type) {
+    case "line": case "measure": s.x1 += dx; s.x2 += dx; s.y1 += dy; s.y2 += dy; break;
+    case "rect": case "text": case "marker": s.x += dx; s.y += dy; break;
+    case "ellipse": s.cx += dx; s.cy += dy; break;
+    case "poly": case "free": s.pts.forEach(p => { p[0] += dx; p[1] += dy; }); break;
+  }
+}
+function setSel(ids) { state.sel = new Set(ids); renderOverlay(); syncPanel(); updateSel(); }
+function updateSel() {
+  const n = [...state.sel].filter(id => getShape(id)).length;
+  $("#stSel").textContent = n ? (n === 1 ? labelOf(getShape([...state.sel][0])) + " dipilih" : n + " objek dipilih") : `${shapes().length} objek di ${fl().label}`;
+}
+const TYPE_LBL = { line: "Garis", measure: "Ukuran", rect: "Kotak", ellipse: "Lingkaran", poly: "Poligon", free: "Coretan", text: "Teks", marker: "Penanda" };
+const labelOf = s => s.type === "line" && s.head !== "none" ? "Panah" : s.type === "poly" && !s.closed ? "Polilinen" : TYPE_LBL[s.type];
+
+/* ---------- tools ---------- */
+const ICON = {
+  select: '<path d="M5 3l11 7-5 1.5L8.5 17z"/>',
+  hand: '<path d="M10 2v16M2 10h16M10 2l-2.5 2.5M10 2l2.5 2.5M10 18l-2.5-2.5M10 18l2.5-2.5M2 10l2.5-2.5M2 10l2.5 2.5M18 10l-2.5-2.5M18 10l-2.5 2.5"/>',
+  line: '<path d="M3.5 16.5L16.5 3.5"/>',
+  arrow: '<path d="M3.5 16.5L16 4M16 4h-6M16 4v6"/>',
+  rect: '<rect x="3" y="5" width="14" height="10" rx="1"/>',
+  circle: '<circle cx="10" cy="10" r="7"/>',
+  polyline: '<path d="M3 15l4-8 5 6 5-9"/>',
+  polygon: '<path d="M10 3l7 5-3 9H6L3 8z"/>',
+  free: '<path d="M3 14c3-9 5 4 8-2s4-4 6-6"/>',
+  text: '<path d="M4 5V3.5h12V5M10 3.5V16.5M7.5 16.5h5"/>',
+  marker: '<circle cx="10" cy="8" r="5.5"/><path d="M8.2 8.2L9.5 6.8v3.2" /><path d="M10 13.5V18"/>',
+  measure: '<path d="M3 13L13 3l4 4L7 17z"/><path d="M6 10l2 2M9 7l2 2M12 4l1.5 1.5"/>'
+};
+const TOOLS = [
+  ["select", "Pilih", "V"], ["hand", "Geser", "H"], ["line", "Garis", "L"], ["arrow", "Panah", "A"], ["rect", "Kotak", "R"], ["circle", "Lingkaran", "C"],
+  ["polyline", "Polilinen", "N"], ["polygon", "Poligon", "P"], ["free", "Pensil", "F"], ["text", "Teks", "T"], ["marker", "Penanda", "M"], ["measure", "Ukur", "U"]
+];
+const HINTS = {
+  select: "Klik objek untuk memilih · seret untuk memindah · Shift+klik tambah pilihan",
+  hand: "Seret untuk menggeser denah",
+  line: "Seret untuk menggambar garis (Shift = lurus)",
+  arrow: "Seret untuk menggambar panah (Shift = lurus)",
+  rect: "Seret untuk membuat kotak (Shift = persegi)",
+  circle: "Seret dari titik tengah untuk membuat lingkaran",
+  polyline: "Klik tiap titik · dobel klik / Enter selesai · Esc batal",
+  polygon: "Klik tiap sudut · klik titik awal / dobel klik / Enter selesai",
+  free: "Tahan dan seret untuk mencoret bebas",
+  text: "Klik di denah lalu ketik teks (Ctrl+Enter / klik luar = selesai)",
+  marker: "Klik untuk menaruh penanda bernomor",
+  measure: "Seret di antara dua titik untuk mengukur jarak"
+};
+(function buildTools() {
+  const box = $("#tools");
+  TOOLS.forEach(([id, name, key]) => {
+    const b = document.createElement("button");
+    b.className = "tool"; b.dataset.tool = id; b.title = name + " (" + key + ")";
+    b.innerHTML = `<svg viewBox="0 0 20 20">${ICON[id]}</svg><span>${name}</span><kbd>${key}</kbd>`;
+    b.onclick = () => setTool(id);
+    box.appendChild(b);
+  });
+})();
+function setTool(t) {
+  if (state.tool === "polyline" || state.tool === "polygon") finishPoly(false);
+  cancelDraft();
+  state.tool = t;
+  document.querySelectorAll(".tool").forEach(b => b.classList.toggle("on", b.dataset.tool === t));
+  svg.className.baseVal = t === "select" ? "t-select" : t === "hand" ? "t-hand" : "t-draw";
+  $("#stHint").textContent = HINTS[t];
+  if (t !== "select") { state.sel.clear(); renderOverlay(); syncPanel(); updateSel(); }
+}
+function afterDraw() { if (!state.lock) setTool("select"); }
+
+/* ---------- geometry helpers ---------- */
+const snapV = v => state.grid ? Math.round(v / GRID) * GRID : v;
+const snapP = p => ({ x: snapV(p.x), y: snapV(p.y) });
+function constrain(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4;
+  return { x: a.x + L * Math.cos(ang), y: a.y + L * Math.sin(ang) };
+}
+function rdp(pts, eps) {
+  if (pts.length < 3) return pts;
+  const [ax, ay] = pts[0], [bx, by] = pts[pts.length - 1], L = Math.hypot(bx - ax, by - ay) || 1;
+  let m = 0, mi = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = Math.abs((by - ay) * pts[i][0] - (bx - ax) * pts[i][1] + bx * ay - by * ax) / L;
+    if (d > m) { m = d; mi = i; }
+  }
+  if (m > eps) { const l = rdp(pts.slice(0, mi + 1), eps), r = rdp(pts.slice(mi), eps); return l.slice(0, -1).concat(r); }
+  return [pts[0], pts[pts.length - 1]];
+}
+
+/* ---------- pointer interaction ---------- */
+function startPinch() {
+  const [a, b] = [...pointers.values()];
+  const r = svg.getBoundingClientRect();
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, w0: view.w, wp: { x: view.x + (mid.x - r.left) * view.w / r.width, y: view.y + (mid.y - r.top) * view.w / r.width } };
+  drag = null; draft = null; renderDraft();
+}
+svg.addEventListener("pointerdown", e => {
+  if (editing) finishEditing(true);
+  svg.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) { startPinch(); return; }
+  if (pointers.size > 2) return;
+  const p = toWorld(e);
+  if (e.button === 1 || state.tool === "hand" || spaceDown) {
+    drag = { type: "pan", sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y }; svg.classList.add("panning"); e.preventDefault(); return;
+  }
+  if (e.button !== 0) return;
+  if (state.tool === "select") selectDown(e, p); else drawDown(e, p, state.tool);
+});
+svg.addEventListener("pointermove", e => {
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const p = toWorld(e);
+  const sz = size(); $("#stCoord").textContent = `x ${Math.round(p.x)} · y ${Math.round(p.y)}` + (p.x < 0 || p.y < 0 || p.x > sz.w || p.y > sz.h ? " (di luar lembar)" : "");
+  if (pinch && pointers.size >= 2) {
+    const [a, b] = [...pointers.values()], r = svg.getBoundingClientRect();
+    const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mid = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+    const nw = Math.max(svg.clientWidth / 18, Math.min(sz.w * 5, pinch.w0 * pinch.d0 / d)), nk = nw / r.width;
+    view.w = nw; view.h = nw * r.height / r.width; view.x = pinch.wp.x - mid.x * nk; view.y = pinch.wp.y - mid.y * nk; applyView(); return;
+  }
+  if (!drag) {
+    if (polyDraft) {
+      const last = polyDraft.pts[polyDraft.pts.length - 2]; let q = snapP(p);
+      if (e.shiftKey) q = constrain({ x: last[0], y: last[1] }, q);
+      polyDraft.pts[polyDraft.pts.length - 1] = [q.x, q.y]; renderDraft();
+    }
+    return;
+  }
+  const d = drag;
+  if (d.type === "pan") { const s = view.w / svg.clientWidth; view.x = d.vx - (e.clientX - d.sx) * s; view.y = d.vy - (e.clientY - d.sy) * s; applyView(); return; }
+  if (d.type === "draw") return drawMove(e, p);
+  if (d.type === "move") {
+    let dx = p.x - d.start.x, dy = p.y - d.start.y;
+    if (!d.moved && Math.hypot(dx, dy) * k() < 3) return;
+    if (!d.moved) { d.moved = true; pushUndo(d.snap); }
+    if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+    if (state.grid) { dx = Math.round(dx / GRID) * GRID; dy = Math.round(dy / GRID) * GRID; }
+    for (const id in d.origs) { const s = getShape(id); if (!s) continue; Object.assign(s, clone(d.origs[id])); translate(s, dx, dy); }
+    scheduleRender(); return;
+  }
+  if (d.type === "handle") {
+    if (!d.moved) { d.moved = true; pushUndo(d.snap); }
+    applyHandle(d, e.shiftKey ? p : snapP(p), e.shiftKey); scheduleRender(); return;
+  }
+  if (d.type === "marquee") {
+    d.cur = p;
+    const x = Math.min(d.start.x, p.x), y = Math.min(d.start.y, p.y), w = Math.abs(p.x - d.start.x), h = Math.abs(p.y - d.start.y);
+    renderDraft({ x, y, width: w, height: h });
+    const ids = new Set(d.base);
+    for (const s of shapes()) { const b = bboxOf(s); if (b.x < x + w && b.x + b.w > x && b.y < y + h && b.y + b.h > y) ids.add(s.id); }
+    state.sel = ids; renderOverlay(); updateSel();
+  }
+});
+function pointerEnd(e) {
+  pointers.delete(e.pointerId);
+  if (pinch) { if (pointers.size < 2) pinch = null; return; }
+  const d = drag; if (!d) return;
+  if (d.type === "pan") svg.classList.remove("panning");
+  else if (d.type === "draw") drawUp(e);
+  else if (d.type === "move" || d.type === "handle") { if (d.moved) { renderShapes(); changed(); syncPanel(); } }
+  else if (d.type === "marquee") { renderDraft(); syncPanel(); }
+  drag = null;
+}
+svg.addEventListener("pointerup", pointerEnd);
+svg.addEventListener("pointercancel", pointerEnd);
+svg.addEventListener("dblclick", e => {
+  if (state.tool === "polyline" || state.tool === "polygon") { finishPoly(true); return; }
+  if (state.tool !== "select") return;
+  const g = e.target.closest("g[data-id]"); if (!g) return;
+  const s = getShape(g.dataset.id); if (s && (s.type === "text" || s.type === "marker")) { setSel([s.id]); editText(s, false); }
+});
+
+function selectDown(e, p) {
+  const hEl = e.target.closest("[data-h]");
+  if (hEl && state.sel.size === 1) {
+    const s = getShape([...state.sel][0]);
+    drag = { type: "handle", h: hEl.dataset.h, orig: clone(s), id: s.id, snap: snapStr(), moved: false }; return;
+  }
+  const g = e.target.closest("g[data-id]");
+  if (g && g.parentNode === gShapes) {
+    const id = g.dataset.id;
+    if (e.shiftKey) { const n = new Set(state.sel); n.has(id) ? n.delete(id) : n.add(id); setSel(n); if (!n.has(id)) return; }
+    else if (!state.sel.has(id)) setSel([id]);
+    const origs = {}; state.sel.forEach(i => { const s = getShape(i); if (s) origs[i] = clone(s); });
+    drag = { type: "move", start: p, origs, snap: snapStr(), moved: false };
+  } else {
+    const base = e.shiftKey ? new Set(state.sel) : new Set();
+    if (!e.shiftKey) setSel([]);
+    drag = { type: "marquee", start: p, cur: p, base };
+  }
+}
+
+function drawDown(e, p, t) {
+  const sp = snapP(p), snap = snapStr();
+  switch (t) {
+    case "line": case "arrow": case "measure":
+      draft = mk({ type: t === "measure" ? "measure" : "line", x1: sp.x, y1: sp.y, x2: sp.x, y2: sp.y, head: t === "arrow" ? "end" : "none" });
+      if (t === "measure") { draft.stroke = "#0b63ce"; draft.sw = Math.min(draft.sw, 3); draft.dash = "solid"; }
+      break;
+    case "rect": draft = mk({ type: "rect", x: sp.x, y: sp.y, w: 0, h: 0 }); break;
+    case "circle": draft = mk({ type: "ellipse", cx: sp.x, cy: sp.y, rx: 0, ry: 0 }); break;
+    case "free": draft = mk({ type: "free", pts: [[p.x, p.y]], fillOn: false }); break;
+    case "polyline": case "polygon":
+      if (!polyDraft) { polyDraft = mk({ type: "poly", closed: t === "polygon", pts: [[sp.x, sp.y], [sp.x, sp.y]] }); polySnap = snap; }
+      else {
+        let q = sp; const last = polyDraft.pts[polyDraft.pts.length - 2];
+        if (e.shiftKey) q = constrain({ x: last[0], y: last[1] }, q);
+        const f0 = polyDraft.pts[0];
+        if (polyDraft.closed && polyDraft.pts.length >= 4 && Math.hypot(p.x - f0[0], p.y - f0[1]) < 10 / k()) { finishPoly(true); return; }
+        polyDraft.pts[polyDraft.pts.length - 1] = [q.x, q.y]; polyDraft.pts.push([q.x, q.y]);
+      }
+      renderDraft(); return;
+    case "text": { const s = mk({ type: "text", x: sp.x, y: sp.y, text: "", fillOn: false }); shapes().push(s); setSel([s.id]); renderShapes(); editText(s, true, snap); return; }
+    case "marker": {
+      const n = shapes().filter(s => s.type === "marker").reduce((m, s) => Math.max(m, s.n || 0), 0) + 1;
+      const s = mk({ type: "marker", x: sp.x, y: sp.y, n, text: "", fillOn: false }); shapes().push(s); setSel([s.id]); renderShapes(); editText(s, true, snap); return;
+    }
+  }
+  drag = { type: "draw", tool: t, start: sp, snap };
+  renderDraft();
+}
+function drawMove(e, p) {
+  const d = drag, s = draft; if (!s) return;
+  let q = snapP(p);
+  switch (s.type) {
+    case "line": case "measure":
+      if (e.shiftKey) q = constrain(d.start, q); s.x2 = q.x; s.y2 = q.y; break;
+    case "rect": {
+      if (e.shiftKey) { const m = Math.max(Math.abs(q.x - d.start.x), Math.abs(q.y - d.start.y)); q = { x: d.start.x + Math.sign(q.x - d.start.x || 1) * m, y: d.start.y + Math.sign(q.y - d.start.y || 1) * m }; }
+      s.x = Math.min(d.start.x, q.x); s.y = Math.min(d.start.y, q.y); s.w = Math.abs(q.x - d.start.x); s.h = Math.abs(q.y - d.start.y); break;
+    }
+    case "ellipse": s.rx = s.ry = Math.hypot(p.x - d.start.x, p.y - d.start.y); break;
+    case "free": {
+      const l = s.pts[s.pts.length - 1];
+      if (Math.hypot(p.x - l[0], p.y - l[1]) > 1.5 / k()) s.pts.push([p.x, p.y]); break;
+    }
+  }
+  renderDraft();
+}
+function drawUp() {
+  const d = drag, s = draft; draft = null; renderDraft();
+  if (!s) return;
+  const tiny = 4 / k();
+  let ok = true;
+  if (s.type === "line" || s.type === "measure") ok = Math.hypot(s.x2 - s.x1, s.y2 - s.y1) > tiny;
+  else if (s.type === "rect") ok = s.w > tiny && s.h > tiny;
+  else if (s.type === "ellipse") ok = s.rx > tiny;
+  else if (s.type === "free") { s.pts = rdp(s.pts, 1.2 / k()); ok = s.pts.length >= 2; }
+  if (!ok) return;
+  pushUndo(d.snap); shapes().push(s); setSel([s.id]); renderShapes(); changed(); afterDraw();
+}
+function cancelDraft() { draft = null; polyDraft = null; drag = drag && drag.type === "pan" ? drag : null; renderDraft(); }
+function finishPoly(commit) {
+  const s = polyDraft; if (!s) return;
+  polyDraft = null;
+  if (!commit) { renderDraft(); return; }
+  s.pts.pop();
+  const out = []; for (const p of s.pts) { const l = out[out.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 2 / k()) out.push(p); }
+  s.pts = out; renderDraft();
+  if (out.length < (s.closed ? 3 : 2)) return;
+  pushUndo(polySnap); shapes().push(s); setSel([s.id]); renderShapes(); changed(); afterDraw();
+}
+
+function applyHandle(d, p, free) {
+  const s = getShape(d.id); if (!s) return;
+  Object.assign(s, clone(d.orig));
+  const h = d.h;
+  if (h === "p1" || h === "p2") {
+    const a = h === "p1" ? { x: d.orig.x2, y: d.orig.y2 } : { x: d.orig.x1, y: d.orig.y1 };
+    const q = free ? constrain(a, p) : p;
+    if (h === "p1") { s.x1 = q.x; s.y1 = q.y; } else { s.x2 = q.x; s.y2 = q.y; }
+    return;
+  }
+  if (h[0] === "v") { s.pts[+h.slice(1)] = [p.x, p.y]; return; }
+  const b0 = bboxOf(d.orig); let x0 = b0.x, y0 = b0.y, x1 = b0.x + b0.w, y1 = b0.y + b0.h;
+  const dir = h.slice(1);
+  if (dir.includes("w")) x0 = p.x; if (dir.includes("e")) x1 = p.x;
+  if (dir.includes("n")) y0 = p.y; if (dir.includes("s")) y1 = p.y;
+  const nx = Math.min(x0, x1), ny = Math.min(y0, y1), nw = Math.abs(x1 - x0), nh = Math.abs(y1 - y0);
+  if (s.type === "rect") { s.x = nx; s.y = ny; s.w = nw; s.h = nh; }
+  else if (s.type === "ellipse") { s.cx = nx + nw / 2; s.cy = ny + nh / 2; s.rx = nw / 2; s.ry = nh / 2; }
+  else if (s.type === "free") s.pts = d.orig.pts.map(q => [nx + (b0.w ? (q[0] - b0.x) / b0.w : .5) * nw, ny + (b0.h ? (q[1] - b0.y) / b0.h : .5) * nh]);
+}
+
+/* ---------- text editing ---------- */
+function editText(s, isNew, snap0) {
+  finishEditing(true);
+  const snap = snap0 || snapStr();
+  editing = { id: s.id, isNew, snap, orig: s.text || "" }; editingId = s.id; renderShapes();
+  const sc = k(), r = s.type === "marker" ? s.font * .75 : 0;
+  const px = (s.type === "marker" ? s.x + r + 6 : s.x) - view.x, py = (s.type === "marker" ? s.y - s.font * .6 : s.y) - view.y;
+  Object.assign(ted.style, { display: "block", left: px * sc + "px", top: py * sc + "px", fontSize: Math.max(11, s.font * sc) + "px", minWidth: Math.max(120, s.font * sc * 6) + "px", fontWeight: s.type === "marker" ? 600 : 400, color: s.stroke });
+  ted.value = s.text || ""; ted.rows = Math.max(1, ted.value.split("\n").length);
+  ted.placeholder = s.type === "marker" ? "Keterangan penanda…" : "Ketik teks…";
+  setTimeout(() => { ted.focus(); ted.select(); }, 0);
+}
+function finishEditing(commit) {
+  if (!editing) return;
+  const ed = editing; editing = null; editingId = null;
+  ted.style.display = "none";
+  const s = getShape(ed.id);
+  if (s) {
+    const val = ted.value.replace(/\s+$/, "");
+    if (commit) {
+      if (ed.isNew) {
+        if (!val && s.type === "text") { state.data[state.cur].shapes = shapes().filter(x => x.id !== s.id); state.sel.delete(s.id); }
+        else { s.text = val; pushUndo(ed.snap); }
+      } else if (val !== ed.orig) { pushUndo(ed.snap); s.text = val; }
+    } else if (ed.isNew && s.type === "text") { state.data[state.cur].shapes = shapes().filter(x => x.id !== s.id); state.sel.delete(s.id); }
+    else if (ed.isNew) pushUndo(ed.snap);
+  }
+  renderShapes(); changed(); syncPanel();
+  if (ed.isNew) afterDraw();
+}
+ted.addEventListener("input", () => { ted.rows = Math.max(1, ted.value.split("\n").length); });
+ted.addEventListener("blur", () => finishEditing(true));
+ted.addEventListener("keydown", e => {
+  e.stopPropagation();
+  if (e.key === "Escape") { finishEditing(false); }
+  else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finishEditing(true); }
+});
+
+/* ---------- properties panel ---------- */
+const P = id => document.getElementById(id);
+const selShapes = () => [...state.sel].map(getShape).filter(Boolean);
+let panelBusy = false, lastPropT = 0, lastPropK = "";
+function syncPanel() {
+  panelBusy = true;
+  const ss = selShapes(), has = ss.length > 0, ty = new Set(ss.map(s => s.type));
+  const first = has ? ss[0] : null, src = first || style;
+  P("hStyle").textContent = has ? (ss.length === 1 ? "Properti: " + labelOf(first) : ss.length + " objek dipilih") : "Gaya default";
+  P("selOnly").classList.toggle("hide", !has);
+  const only = (...t) => !has || [...ty].some(x => t.includes(x));
+  P("rStroke").querySelector("label").textContent = ty.size && [...ty].every(x => x === "text" || x === "marker") ? "Warna" : "Warna garis";
+  P("rFill").classList.toggle("hide", has && ![...ty].some(x => ["rect", "ellipse", "poly", "text"].includes(x)));
+  P("lFill").textContent = has && ty.size === 1 && ty.has("text") ? "Latar teks" : "Isi";
+  P("rSw").classList.toggle("hide", has && ![...ty].some(x => ["line", "measure", "rect", "ellipse", "poly", "free"].includes(x)));
+  P("rDash").classList.toggle("hide", has && ![...ty].some(x => ["line", "rect", "ellipse", "poly", "free"].includes(x)));
+  P("rHead").classList.toggle("hide", has ? !ty.has("line") : false);
+  P("rFont").classList.toggle("hide", has && ![...ty].some(x => ["text", "marker", "measure"].includes(x)));
+  P("rClosed").classList.toggle("hide", !(has && ty.has("poly")));
+  P("rText").classList.toggle("hide", !(has && ss.length === 1 && (first.type === "text" || first.type === "marker")));
+  P("lText").textContent = has && first && first.type === "marker" ? "Keterangan penanda" : "Teks";
+  P("pStroke").value = hex6(src.stroke); P("pFill").value = hex6(src.fill); P("pFillOn").checked = !!src.fillOn;
+  P("pFillOp").value = Math.round(num(src.fillOpacity, .25) * 100);
+  P("pSw").value = src.sw; P("vSw").textContent = src.sw;
+  P("pDash").value = src.dash || "solid"; P("pHead").value = (first && first.type === "line" ? first.head : style.head) || "none";
+  P("pFont").value = Math.round(src.font);
+  if (first) { P("pClosed").checked = !!first.closed; P("pText").value = first.text || ""; }
+  P("pBgOp").value = Math.round(state.bgOp * 100); P("pGrid").checked = state.grid; P("pShowAnn").checked = state.showAnn; P("pLock").checked = state.lock;
+  P("pScale").value = cd().scale;
+  panelBusy = false;
+}
+const hex6 = c => /^#[0-9a-f]{6}$/i.test(c) ? c : (/^#[0-9a-f]{3}$/i.test(c) ? "#" + c.slice(1).split("").map(x => x + x).join("") : "#e11d48");
+function setProp(key, val, shapeKeys) {
+  if (panelBusy) return;
+  const ss = selShapes();
+  if (key in style) style[key] = val;
+  if (ss.length) {
+    const now = Date.now();
+    if (key !== lastPropK || now - lastPropT > 900) pushUndo();
+    lastPropK = key; lastPropT = now;
+    for (const s of ss) {
+      if (shapeKeys && !shapeKeys.includes(s.type)) continue;
+      if (key === "head" && s.type !== "line") continue;
+      s[key] = val;
+    }
+    renderShapes(); changed();
+  } else saveSoon();
+}
+P("pStroke").oninput = e => setProp("stroke", e.target.value);
+P("pFill").oninput = e => { setProp("fill", e.target.value); if (!P("pFillOn").checked) { P("pFillOn").checked = true; setProp("fillOn", true); } };
+P("pFillOn").onchange = e => setProp("fillOn", e.target.checked);
+P("pFillOp").oninput = e => setProp("fillOpacity", e.target.value / 100);
+P("pSw").oninput = e => { P("vSw").textContent = e.target.value; setProp("sw", +e.target.value); };
+P("pDash").onchange = e => setProp("dash", e.target.value);
+P("pHead").onchange = e => { style.head = e.target.value; setProp("head", e.target.value); };
+P("pFont").onchange = e => setProp("font", Math.min(200, Math.max(6, num(e.target.value, 24))));
+P("pClosed").onchange = e => setProp("closed", e.target.checked, ["poly"]);
+P("pText").oninput = e => {
+  const s = selShapes()[0]; if (!s || panelBusy) return;
+  const now = Date.now(); if (lastPropK !== "text" || now - lastPropT > 900) pushUndo(); lastPropK = "text"; lastPropT = now;
+  s.text = e.target.value; renderShapes(); changed();
+};
+P("pBgOp").oninput = e => { state.bgOp = e.target.value / 100; gBg.setAttribute("opacity", state.bgOp); };
+P("pGrid").onchange = e => { state.grid = e.target.checked; renderBg(); };
+P("pShowAnn").onchange = e => { state.showAnn = e.target.checked; renderBg(); };
+P("pLock").onchange = e => { state.lock = e.target.checked; };
+P("pScale").onchange = e => { cd().scale = Math.max(1, num(e.target.value, 150)); renderShapes(); saveSoon(); };
+
+function deleteSel() {
+  const ss = selShapes(); if (!ss.length) return;
+  pushUndo(); const ids = new Set(ss.map(s => s.id));
+  state.data[state.cur].shapes = shapes().filter(s => !ids.has(s.id)); setSel([]); renderShapes(); changed();
+}
+function duplicateSel(offset = 24) {
+  const ss = selShapes(); if (!ss.length) return;
+  pushUndo(); const ids = [];
+  ss.forEach(s => { const c = clone(s); c.id = uid(); translate(c, offset, offset); if (c.type === "marker") c.n = nextMarker(); shapes().push(c); ids.push(c.id); });
+  setSel(ids); renderShapes(); changed();
+}
+const nextMarker = () => shapes().filter(s => s.type === "marker").reduce((m, s) => Math.max(m, s.n || 0), 0) + 1;
+function order(front) {
+  const ss = selShapes(); if (!ss.length) return; pushUndo();
+  const ids = new Set(ss.map(s => s.id)), rest = shapes().filter(s => !ids.has(s.id)), mine = shapes().filter(s => ids.has(s.id));
+  state.data[state.cur].shapes = front ? rest.concat(mine) : mine.concat(rest); renderShapes(); changed();
+}
+P("bFront").onclick = () => order(true); P("bBack").onclick = () => order(false);
+P("bDup").onclick = () => duplicateSel(); P("bDel").onclick = deleteSel;
+
+/* ---------- toolbar buttons ---------- */
+$("#bUndo").onclick = undo; $("#bRedo").onclick = redo;
+$("#bZoomIn").onclick = () => zoomAt(1.3); $("#bZoomOut").onclick = () => zoomAt(1 / 1.3); $("#bFit").onclick = fit;
+$("#bPrev").onclick = () => stepFloor(-1); $("#bNext").onclick = () => stepFloor(1);
+
+/* ---------- keyboard ---------- */
+window.addEventListener("keydown", e => {
+  if (e.target === ted) return;
+  if (editing) { ted.focus(); return; }
+  const tag = (e.target.tagName || "").toLowerCase();
+  const typing = tag === "textarea" || (tag === "input" && !["checkbox", "range", "color"].includes(e.target.type)) || tag === "select";
+  if (e.code === "Space" && !typing) { if (!spaceDown) { spaceDown = true; svg.style.cursor = "grab"; } e.preventDefault(); return; }
+  if (typing) return;
+  const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
+  if (mod) {
+    if (key === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    else if (key === "y") { e.preventDefault(); redo(); }
+    else if (key === "c") { clipboard = selShapes().map(clone); if (clipboard.length) toast(clipboard.length + " objek disalin"); }
+    else if (key === "x") { clipboard = selShapes().map(clone); deleteSel(); }
+    else if (key === "v") { e.preventDefault(); if (clipboard.length) { pushUndo(); const ids = []; clipboard.forEach(s => { const c = clone(s); c.id = uid(); translate(c, 24, 24); if (c.type === "marker") c.n = nextMarker(); shapes().push(c); ids.push(c.id); }); clipboard = clipboard.map(s => { const c = clone(s); translate(c, 24, 24); return c; }); setSel(ids); renderShapes(); changed(); } }
+    else if (key === "d") { e.preventDefault(); duplicateSel(); }
+    else if (key === "a") { e.preventDefault(); setTool("select"); setSel(shapes().map(s => s.id)); }
+    return;
+  }
+  if (e.key === "Escape") { if (polyDraft || draft) cancelDraft(); else if (state.sel.size) setSel([]); else setTool("select"); return; }
+  if (e.key === "Enter" && polyDraft) { finishPoly(true); return; }
+  if (e.key === "Backspace" && polyDraft) { undo(); return; }
+  if (e.key === "Delete" || e.key === "Backspace") { deleteSel(); return; }
+  if (e.key.startsWith("Arrow") && state.sel.size) {
+    e.preventDefault(); const st = e.shiftKey ? 10 : 1;
+    if (!(lastPropK === "nudge" && Date.now() - lastPropT < 700)) pushUndo(); lastPropK = "nudge"; lastPropT = Date.now();
+    selShapes().forEach(s => translate(s, e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0));
+    renderShapes(); changed(); return;
+  }
+  if (e.key === "PageUp") { e.preventDefault(); stepFloor(1); return; }
+  if (e.key === "PageDown") { e.preventDefault(); stepFloor(-1); return; }
+  if (e.key === "+" || e.key === "=") { zoomAt(1.25); return; }
+  if (e.key === "-") { zoomAt(1 / 1.25); return; }
+  if (e.key === "0") { fit(); return; }
+  const map = { v: "select", h: "hand", l: "line", a: "arrow", r: "rect", c: "circle", n: "polyline", p: "polygon", f: "free", t: "text", m: "marker", u: "measure" };
+  if (map[key] && !e.altKey) setTool(map[key]);
+});
+window.addEventListener("keyup", e => { if (e.code === "Space") { spaceDown = false; svg.style.cursor = ""; } });
+
+/* ---------- toast & dialog ---------- */
+let toastT = 0;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600); }
+function ask(title, text, buttons) {
+  return new Promise(res => {
+    $("#dlgT").textContent = title; $("#dlgP").textContent = text;
+    const box = $("#dlgA"); box.textContent = "";
+    buttons.forEach(([label, val, cls]) => { const b = document.createElement("button"); b.className = "btn " + (cls || "line"); b.textContent = label; b.onclick = () => { $("#dlg").classList.remove("open"); res(val); }; box.appendChild(b); });
+    $("#dlg").classList.add("open");
+  });
+}
+
+/* ---------- import / export ---------- */
+let dlCap = null;
+try { if (window.claude && claude.use) claude.use("downloads").then(x => { dlCap = x; }).catch(() => { }); } catch (e) { }
+function download(blob, name) {
+  if (dlCap) {
+    dlCap.save({ filename: name, data: blob }).then(() => toast("Tersimpan: " + name)).catch(err => toast(err && err.code === "declined" ? "Unduhan dibatalkan" : "Unduhan gagal" + (err && err.message ? ": " + err.message : "")));
+    return;
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+const stamp = () => new Date().toISOString().slice(0, 10).replace(/-/g, "");
+const fname = (ext) => `denah-${fl().label.toLowerCase().replace(/\s+/g, "-")}-${stamp()}.${ext}`;
+
+function exportProject() {
+  const out = { app: "denah-merdeka-selatan", version: 1, savedAt: new Date().toISOString(), floors: {}, customBackgrounds: {} };
+  for (const f of FLOORS) { const d = state.data[f.id]; out.floors[f.id] = { label: f.label, scale: d.scale, shapes: d.shapes }; }
+  for (const id in state.bg) out.customBackgrounds[id] = state.bg[id];
+  download(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }), `denah-merdeka-selatan-${stamp()}.json`);
+  toast("Proyek diekspor (.json)");
+}
+async function importProject(file) {
+  let o; try { o = JSON.parse(await file.text()); } catch (e) { toast("File bukan JSON yang valid"); return; }
+  if (!o || o.app !== "denah-merdeka-selatan" || typeof o.floors !== "object") { toast("File ini bukan proyek denah yang dikenali"); return; }
+  const ids = Object.keys(o.floors).filter(id => state.data[id]);
+  const count = ids.reduce((n, id) => n + (Array.isArray(o.floors[id].shapes) ? o.floors[id].shapes.length : 0), 0);
+  const mode = await ask("Import proyek", `Ditemukan ${count} objek di ${ids.length} lantai. Ganti semua anotasi saat ini, atau gabungkan dengan yang sudah ada?`, [["Batal", null], ["Gabungkan", "merge"], ["Ganti semua", "replace", "solid"]]);
+  if (!mode) return;
+  const before = {}; for (const id in state.data) before[id] = JSON.stringify(state.data[id].shapes);
+  for (const id of ids) {
+    const inc = (Array.isArray(o.floors[id].shapes) ? o.floors[id].shapes : []).map(sanitize).filter(Boolean);
+    if (mode === "replace") { state.data[id].shapes = inc; if (Number.isFinite(+o.floors[id].scale)) state.data[id].scale = Math.max(1, +o.floors[id].scale); }
+    else {
+      const cur = state.data[id].shapes; let n = cur.filter(s => s.type === "marker").reduce((m, s) => Math.max(m, s.n || 0), 0);
+      inc.forEach(s => { if (s.type === "marker") s.n = ++n; cur.push(s); });
+    }
+  }
+  if (mode === "replace" && o.customBackgrounds) for (const id in o.customBackgrounds) { const b = o.customBackgrounds[id]; if (state.data[id] && b && typeof b.href === "string" && b.href.startsWith("data:image/")) state.bg[id] = { href: b.href, w: num(b.w, 1000), h: num(b.h, 700) }; }
+  undoStack = []; redoStack = []; updateUndo();
+  state.sel.clear(); renderBg(); renderShapes(); renderFloors(); syncPanel(); saveSoon();
+  toast(`Import selesai: ${count} objek (${mode === "replace" ? "diganti" : "digabung"})`);
+}
+function readDataURL(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); }); }
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("img")); i.src = src; }); }
+async function importBg(file) {
+  if (!file.type.startsWith("image/")) { toast("Pilih file gambar (PNG, JPG, SVG)"); return; }
+  try {
+    const href = await readDataURL(file), img = await loadImg(href);
+    const w = img.naturalWidth || size().w, h = img.naturalHeight || size().h;
+    state.bg[state.cur] = { href, w, h };
+    renderBg(); renderShapes(); fit(); saveSoon(); toast("Gambar latar untuk " + fl().label + " diganti");
+  } catch (e) { toast("Gambar tidak bisa dibaca"); }
+}
+function resetBg() { if (!state.bg[state.cur]) { toast("Lantai ini sudah memakai denah asli"); return; } delete state.bg[state.cur]; renderBg(); renderShapes(); fit(); saveSoon(); toast("Denah asli dikembalikan"); }
+
+function annSvgString(w, h) {
+  const c = gShapes.cloneNode(true);
+  c.querySelectorAll(".hit").forEach(n => n.remove());
+  c.querySelectorAll("[style]").forEach(n => n.removeAttribute("style"));
+  return `<g>${new XMLSerializer().serializeToString(c).replace(/ xmlns="[^"]+"/g, "")}</g>`;
+}
+async function bgDataUrl() {
+  const b = state.bg[state.cur]; if (b) return b.href;
+  const f = fl();
+  try { const r = await fetch(f.file); return await readDataURL(await r.blob()); } catch (e) { return f.file; }
+}
+async function exportPng() {
+  const { w, h } = size();
+  try {
+    const bg = await loadImg(state.bg[state.cur] ? state.bg[state.cur].href : fl().file);
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(bg, 0, 0, w, h);
+    if (state.showAnn) {
+      const xml = `<svg xmlns="${NS}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${annSvgString(w, h)}</svg>`;
+      const ann = await loadImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml));
+      x.drawImage(ann, 0, 0, w, h);
+    }
+    c.toBlob(b => { if (!b) { toast("Gagal membuat PNG — coba ekspor SVG"); return; } download(b, fname("png")); toast("PNG diekspor"); }, "image/png");
+  } catch (e) { toast("Gagal membuat PNG — coba ekspor SVG"); }
+}
+async function exportSvg() {
+  const { w, h } = size(), href = await bgDataUrl();
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="${NS}" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">\n<rect width="${w}" height="${h}" fill="#fff"/>\n<image x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" href="${href}" xlink:href="${href}"/>\n${state.showAnn ? annSvgString(w, h) : ""}\n</svg>`;
+  download(new Blob([xml], { type: "image/svg+xml" }), fname("svg")); toast("SVG diekspor");
+}
+function exportCsv() {
+  const q = v => '"' + String(v == null ? "" : v).replace(/"/g, '""').replace(/\n/g, " ") + '"';
+  const rows = [["Lantai", "Jenis", "Nomor", "Teks", "X", "Y"]];
+  for (const f of FLOORS) for (const s of state.data[f.id].shapes) if (s.type === "text" || s.type === "marker") rows.push([f.label, TYPE_LBL[s.type], s.n || "", s.text, Math.round(s.x), Math.round(s.y)]);
+  if (rows.length === 1) { toast("Belum ada teks atau penanda"); return; }
+  download(new Blob(["﻿" + rows.map(r => r.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }), `denah-teks-penanda-${stamp()}.csv`);
+  toast("CSV diekspor");
+}
+async function clearFloor() {
+  if (!shapes().length) { toast("Tidak ada anotasi di lantai ini"); return; }
+  const r = await ask("Hapus semua anotasi?", `Semua ${shapes().length} objek di ${fl().label} akan dihapus. Anda masih bisa membatalkan dengan Ctrl+Z.`, [["Batal", false], ["Hapus", true, "solid"]]);
+  if (!r) return; pushUndo(); state.data[state.cur].shapes = []; setSel([]); renderShapes(); changed();
+}
+
+const ACTIONS = { impProject: () => $("#fProject").click(), impBg: () => $("#fBg").click(), resetBg, expProject: exportProject, expPng: exportPng, expSvg: exportSvg, expCsv: exportCsv, clearFloor };
+document.querySelectorAll(".menu button").forEach(b => b.onclick = () => { closeMenus(); ACTIONS[b.dataset.a](); });
+function closeMenus() { document.querySelectorAll(".menu").forEach(m => m.classList.remove("open")); }
+$("#bImport").onclick = e => { e.stopPropagation(); const m = $("#mImport"), o = m.classList.contains("open"); closeMenus(); if (!o) m.classList.add("open"); };
+$("#bExport").onclick = e => { e.stopPropagation(); const m = $("#mExport"), o = m.classList.contains("open"); closeMenus(); if (!o) m.classList.add("open"); };
+document.addEventListener("click", closeMenus);
+$("#fProject").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) importProject(f); };
+$("#fBg").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) importBg(f); };
+let dragDepth = 0;
+window.addEventListener("dragenter", e => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { dragDepth++; $("#drop").classList.add("on"); } });
+window.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $("#drop").classList.remove("on"); });
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => {
+  e.preventDefault(); dragDepth = 0; $("#drop").classList.remove("on");
+  const f = e.dataTransfer.files[0]; if (!f) return;
+  if (/\.json$/i.test(f.name) || f.type === "application/json") importProject(f); else if (f.type.startsWith("image/")) importBg(f); else toast("Jenis file tidak didukung");
+});
+
+/* ---------- start ---------- */
+loadSaved();
+setTool("select");
+renderBg(); renderFloors(); renderShapes(); syncPanel(); updateUndo(); updateSel();
+requestAnimationFrame(() => { fit(); });
+window.__app = { state, setFloor, setTool, shapes, view: () => view };
+</script>
+</body>
+</html>
